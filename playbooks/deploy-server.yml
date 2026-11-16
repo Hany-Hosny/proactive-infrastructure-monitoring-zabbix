@@ -1,0 +1,130 @@
+---
+- name: Configure the shared Zabbix server on monitor01
+  hosts: zabbix_server
+  become: true
+  vars_files: [../group_vars/all.yml, ../group_vars/vault.yml]
+  vars:
+    zabbix_apply_confirmed: false
+    zabbix_manage_existing_install: false
+    zabbix_repo_arch_supported: "{{ ansible_architecture in ['aarch64', 'arm64', 'x86_64', 'amd64'] }}"
+    zabbix_repo_release_url: "{{ zabbix_repo_release_url_arm64 if ansible_architecture in ['aarch64', 'arm64'] else zabbix_repo_release_url_amd64 if ansible_architecture in ['x86_64', 'amd64'] else '' }}"
+  pre_tasks:
+    - name: Require explicit approval and a real vaulted password
+      ansible.builtin.assert:
+        that: [zabbix_apply_confirmed | bool, zabbix_repo_arch_supported | bool, zabbix_database_password is defined, zabbix_database_password | length >= 12, "'REPLACE_' not in zabbix_database_password"]
+        fail_msg: "Set zabbix_apply_confirmed=true, use amd64/arm64, and supply the existing db01 credential via Ansible Vault."
+      no_log: true
+    - name: Detect existing server config
+      ansible.builtin.stat:
+        path: "{{ zabbix_server_conf }}"
+      register: current_server_conf
+    - name: Refuse an unreviewed takeover
+      ansible.builtin.assert:
+        that: [not current_server_conf.stat.exists or zabbix_manage_existing_install | bool]
+        fail_msg: "Existing config found. Review and back it up, then explicitly set zabbix_manage_existing_install=true."
+    - name: Install MariaDB client without auto-starting services
+      ansible.builtin.apt:
+        name: mariadb-client
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+        policy_rc_d: 101
+  tasks:
+    - name: Install official Zabbix 7.0 repository package
+      ansible.builtin.apt:
+        deb: "{{ zabbix_repo_release_url }}"
+        state: present
+        policy_rc_d: 101
+    - name: Refresh repository metadata
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 0
+    - name: Install Zabbix server, frontend, DB client, and plugins without auto-start
+      ansible.builtin.apt:
+        name: [zabbix-server-mysql, zabbix-frontend-php, zabbix-apache-conf, zabbix-sql-scripts, apache2, php-mysql, php-gd, php-xml, php-mbstring, php-bcmath, fping, snmp]
+        state: present
+        policy_rc_d: 101
+    - name: Probe external DB and confirm existing Zabbix schema using private credentials
+      block:
+        - name: Write root-only MariaDB client credentials
+          ansible.builtin.copy:
+            dest: /root/.zabbix-project2-client.cnf
+            owner: root
+            group: root
+            mode: "0600"
+            content: "[client]\nhost={{ zabbix_database_host }}\nport=3306\nuser={{ zabbix_database_user }}\npassword={{ zabbix_database_password }}\n"
+          no_log: true
+        - name: Confirm existing Zabbix users table (read-only)
+          ansible.builtin.command:
+            argv: [mysql, --defaults-extra-file=/root/.zabbix-project2-client.cnf, --batch, --skip-column-names, --execute, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='{{ zabbix_database_name }}' AND table_name='users';"]
+          register: schema_probe
+          changed_when: false
+          failed_when: schema_probe.rc != 0 or schema_probe.stdout | trim != '1'
+          no_log: true
+      always:
+        - name: Remove temporary database credentials
+          ansible.builtin.file:
+            path: /root/.zabbix-project2-client.cnf
+            state: absent
+    - name: Install protected server configuration
+      ansible.builtin.template:
+        src: ../templates/zabbix_server.conf.j2
+        dest: "{{ zabbix_server_conf }}"
+        owner: root
+        group: zabbix
+        mode: "0640"
+        backup: true
+      notify: Restart Zabbix server after validation
+      no_log: true
+    - name: Ensure frontend configuration directory exists
+      ansible.builtin.file:
+        path: /etc/zabbix/web
+        state: directory
+        owner: root
+        group: www-data
+        mode: "0750"
+    - name: Install protected frontend DB configuration
+      ansible.builtin.template:
+        src: ../templates/zabbix.conf.php.j2
+        dest: "{{ zabbix_frontend_conf }}"
+        owner: root
+        group: www-data
+        mode: "0640"
+        backup: true
+      notify: Restart Apache after validation
+      no_log: true
+    - name: Set deterministic PHP timezone for the frontend
+      ansible.builtin.template:
+        src: ../templates/zabbix-php.ini.j2
+        dest: "{{ zabbix_php_ini }}"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart Apache after validation
+    - name: Validate Zabbix server config
+      ansible.builtin.command:
+        argv: [/usr/sbin/zabbix_server, -T, -c, "{{ zabbix_server_conf }}"]
+      changed_when: false
+    - name: Validate frontend PHP syntax
+      ansible.builtin.command:
+        argv: [php, -l, "{{ zabbix_frontend_conf }}"]
+      changed_when: false
+    - name: Validate Apache syntax
+      ansible.builtin.command:
+        argv: [apachectl, configtest]
+      changed_when: false
+    - name: Start validated services (no schema import is performed)
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop: [zabbix-server, apache2]
+  handlers:
+    - name: Restart Zabbix server after validation
+      ansible.builtin.systemd:
+        name: zabbix-server
+        state: restarted
+    - name: Restart Apache after validation
+      ansible.builtin.systemd:
+        name: apache2
+        state: restarted

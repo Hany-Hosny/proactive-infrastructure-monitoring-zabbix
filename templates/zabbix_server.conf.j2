@@ -1,0 +1,16 @@
+# Managed by Project 2. Keep this file root:zabbix mode 0640.
+LogFile=/var/log/zabbix/zabbix_server.log
+PidFile=/run/zabbix/zabbix_server.pid
+SocketDir=/run/zabbix
+DBHost={{ zabbix_database_host }}
+DBName={{ zabbix_database_name }}
+DBUser={{ zabbix_database_user }}
+DBPassword={{ zabbix_database_password }}
+DBPort=3306
+ListenIP=127.0.0.1,{{ zabbix_server_address }}
+ListenPort={{ zabbix_server_listen_port }}
+CacheSize=64M
+HistoryCacheSize=32M
+TrendCacheSize=16M
+ValueCacheSize=32M
+Timeout=4

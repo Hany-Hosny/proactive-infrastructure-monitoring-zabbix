@@ -1,0 +1,11 @@
+*.retry
+.DS_Store
+*.vault
+group_vars/vault.yml
+.ansible/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.secrets/
+reports/

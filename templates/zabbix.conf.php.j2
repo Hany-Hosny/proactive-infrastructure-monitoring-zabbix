@@ -1,0 +1,14 @@
+<?php
+// Managed by Project 2. Keep this file root:www-data mode 0640.
+$DB['TYPE'] = 'MYSQL';
+$DB['SERVER'] = '{{ zabbix_database_host }}';
+$DB['PORT'] = '3306';
+$DB['DATABASE'] = '{{ zabbix_database_name }}';
+$DB['USER'] = '{{ zabbix_database_user }}';
+$DB['PASSWORD'] = {{ zabbix_database_password | to_json }};
+$DB['SCHEMA'] = '';
+$ZBX_SERVER = '127.0.0.1';
+$ZBX_SERVER_PORT = '{{ zabbix_server_listen_port }}';
+$ZBX_SERVER_NAME = 'Workshop Zabbix';
+$IMAGE_FORMAT_DEFAULT = IMAGE_FORMAT_PNG;
+?>

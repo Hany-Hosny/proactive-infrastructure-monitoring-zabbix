@@ -1,0 +1,24 @@
+{
+  "all": {
+    "children": {
+      "zabbix_server": {
+        "hosts": {
+          "monitor01": {"ansible_host": "192.168.56.17"}
+        }
+      },
+      "application_hosts": {
+        "hosts": {
+          "db01": {"ansible_host": "192.168.56.12", "lab_role": "db"},
+          "mc01": {"ansible_host": "192.168.56.13", "lab_role": "memcached"},
+          "rmq01": {"ansible_host": "192.168.56.14", "lab_role": "rabbitmq"},
+          "app01": {"ansible_host": "192.168.56.15", "lab_role": "tomcat"},
+          "web01": {"ansible_host": "192.168.56.16", "lab_role": "nginx"}
+        }
+      }
+    },
+    "vars": {
+      "ansible_user": "vagrant",
+      "ansible_become": true
+    }
+  }
+}

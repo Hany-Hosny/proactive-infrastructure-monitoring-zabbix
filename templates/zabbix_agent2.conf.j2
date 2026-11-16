@@ -1,0 +1,12 @@
+# Managed by Project 2.
+PidFile=/run/zabbix/zabbix_agent2.pid
+LogType=system
+Server={{ zabbix_server_address }}
+ServerActive={{ zabbix_server_address }}:{{ zabbix_server_listen_port }}
+Hostname={{ inventory_hostname }}
+HostMetadata={{ zabbix_agent_metadata_prefix }} role={{ lab_role }}
+ListenPort={{ zabbix_agent_listen_port }}
+ListenIP={{ ansible_host }}
+RefreshActiveChecks=120
+Timeout=5
+Include=/etc/zabbix/zabbix_agent2.d/*.conf

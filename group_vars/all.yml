@@ -1,0 +1,17 @@
+---
+zabbix_version_series: "7.0"
+zabbix_server_address: "192.168.56.17"
+zabbix_database_host: "192.168.56.12"
+zabbix_database_name: "zabbix"
+zabbix_database_user: "zabbix"
+zabbix_server_conf: /etc/zabbix/zabbix_server.conf
+zabbix_frontend_conf: /etc/zabbix/web/zabbix.conf.php
+zabbix_php_timezone: UTC
+zabbix_php_ini: /etc/php/8.1/apache2/conf.d/99-zabbix.ini
+zabbix_repo_release_url_arm64: https://repo.zabbix.com/zabbix/7.0/ubuntu-arm64/pool/main/z/zabbix-release/zabbix-release_latest+ubuntu22.04_all.deb
+zabbix_repo_release_url_amd64: https://repo.zabbix.com/zabbix/7.0/ubuntu-amd64/pool/main/z/zabbix-release/zabbix-release_latest+ubuntu22.04_all.deb
+zabbix_agent_listen_port: 10050
+zabbix_server_listen_port: 10051
+zabbix_hostgroup_name: "Workshop Linux servers"
+zabbix_template_group_name: "Templates/Workshop"
+zabbix_agent_metadata_prefix: "devops-workshop-zabbix"

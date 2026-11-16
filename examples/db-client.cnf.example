@@ -1,0 +1,6 @@
+# Example only. Replace the placeholder on monitor01, then chmod 600.
+[client]
+host=192.168.56.12
+port=3306
+user=zabbix
+password=REPLACE_WITH_EXISTING_DB_PASSWORD

@@ -1,0 +1,76 @@
+---
+- name: Configure Agent 2 on application VMs
+  hosts: application_hosts
+  become: true
+  vars_files: [../group_vars/all.yml]
+  vars:
+    zabbix_agents_apply_confirmed: false
+    zabbix_manage_existing_agent_config: false
+    zabbix_repo_arch_supported: "{{ ansible_architecture in ['aarch64', 'arm64', 'x86_64', 'amd64'] }}"
+    zabbix_repo_release_url: "{{ zabbix_repo_release_url_arm64 if ansible_architecture in ['aarch64', 'arm64'] else zabbix_repo_release_url_amd64 if ansible_architecture in ['x86_64', 'amd64'] else '' }}"
+  pre_tasks:
+    - name: Require explicit agent deployment approval
+      ansible.builtin.assert:
+        that: [zabbix_agents_apply_confirmed | bool, zabbix_repo_arch_supported | bool, lab_role is defined]
+        fail_msg: "Set zabbix_agents_apply_confirmed=true, use amd64/arm64, and review inventory/roles."
+    - name: Detect an existing Agent 2 config before package changes
+      ansible.builtin.stat:
+        path: /etc/zabbix/zabbix_agent2.conf
+      register: current_agent_config
+    - name: Refuse to replace an unreviewed existing Agent 2 configuration
+      ansible.builtin.assert:
+        that: [not current_agent_config.stat.exists or zabbix_manage_existing_agent_config | bool]
+        fail_msg: "Existing Agent 2 config found; review/back it up and explicitly set zabbix_manage_existing_agent_config=true."
+    - name: Preflight active-check route to monitor01
+      ansible.builtin.wait_for:
+        host: "{{ zabbix_server_address }}"
+        port: "{{ zabbix_server_listen_port }}"
+        timeout: 5
+        state: started
+      changed_when: false
+  tasks:
+    - name: Install official Zabbix repository
+      ansible.builtin.apt:
+        deb: "{{ zabbix_repo_release_url }}"
+        state: present
+        policy_rc_d: 101
+    - name: Refresh apt metadata
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 0
+    - name: Install Zabbix Agent 2 without auto-start
+      ansible.builtin.apt:
+        name: zabbix-agent2
+        state: present
+        policy_rc_d: 101
+    - name: Configure active and passive Agent 2 checks
+      ansible.builtin.template:
+        src: ../templates/zabbix_agent2.conf.j2
+        dest: /etc/zabbix/zabbix_agent2.conf
+        owner: root
+        group: zabbix
+        mode: "0640"
+        backup: true
+      notify: Restart Agent 2 after validation
+    - name: Add stable active-check demonstration item
+      ansible.builtin.template:
+        src: ../templates/lab-userparameter.conf.j2
+        dest: /etc/zabbix/zabbix_agent2.d/lab-userparameter.conf
+        owner: root
+        group: zabbix
+        mode: "0644"
+      notify: Restart Agent 2 after validation
+    - name: Validate Agent 2 config before start
+      ansible.builtin.command:
+        argv: [zabbix_agent2, -T, -c, /etc/zabbix/zabbix_agent2.conf]
+      changed_when: false
+    - name: Start Agent 2 after validation
+      ansible.builtin.systemd:
+        name: zabbix-agent2
+        enabled: true
+        state: started
+  handlers:
+    - name: Restart Agent 2 after validation
+      ansible.builtin.systemd:
+        name: zabbix-agent2
+        state: restarted
