@@ -37,7 +37,8 @@ Use Python 3 and Ansible on the control machine, SSH reachability to the lab, an
 
 The server play expects the *existing* `zabbix` database credentials in Ansible Vault. Create the ignored file and encrypt it interactively:
 
-    cd 02_Proactive_Infrastructure_Monitoring_Zabbix
+    git clone https://github.com/Hany-Hosny/proactive-infrastructure-monitoring-zabbix.git
+    cd proactive-infrastructure-monitoring-zabbix
     cp group_vars/vault.yml.example group_vars/vault.yml
     chmod 600 group_vars/vault.yml
     $EDITOR group_vars/vault.yml
@@ -76,13 +77,15 @@ Without `--apply` the API provisioner is a dry run. Auto-registration metadata i
 
 `Linux by Zabbix agent` supplies the standard OS-level CPU, memory, filesystem, disk, and network items. The API-created role templates add simple checks for MariaDB 3306, Memcached 11211, RabbitMQ 5672, Tomcat HTTP 8080, and Nginx HTTP 80. Each role template includes the active `lab.agent.status` heartbeat; the time template evaluates `fuzzytime(system.localtime,5m)` to detect unsynchronized clocks. Outage triggers use a two-minute service check window and the active-agent heartbeat alerts after five minutes without data. Review and tune these lab thresholds against real service SLOs.
 
-After data arrives, create a “Workshop Global Infrastructure” dashboard in the Zabbix UI. Add host availability, CPU utilization, memory utilization, filesystem utilization, network traffic, service listener problems, agent heartbeat, and clock-drift widgets; group the view by `Workshop Linux servers`. Availability gaps in history and problem events show Nginx/RabbitMQ outages and recovery. Configure the frontend and system timezone to match the operators' chosen timezone.
+After data arrives, manually create a “Workshop Global Infrastructure” dashboard in the Zabbix UI; the dashboard is not provisioned by the repository scripts. Add host availability, CPU utilization, memory utilization, filesystem utilization, network traffic, service listener problems, agent heartbeat, and clock-drift widgets; group the view by `Workshop Linux servers`. Availability gaps in history and problem events show Nginx/RabbitMQ outages and recovery. Configure the frontend and system timezone to match the operators' chosen timezone.
 
 ## Validation and troubleshooting
 
 Run local checks without connecting to the VMs:
 
     bash scripts/validate-local.sh
+
+The local checks validate inventory JSON, Python tests and syntax, shell syntax, and optionally YAML and Ansible syntax when their tools are installed. During this documentation review the checks passed; Ansible syntax checks were skipped because Ansible was not installed. No server, agent, API, database, or dashboard was deployed or verified by these checks.
 
 After a later approved deployment, run read-only endpoint checks from the control machine:
 
@@ -105,4 +108,11 @@ If hosts remain unavailable, check server/agent logs (`journalctl -u zabbix-serv
 
 ## PDF mapping and engineering decisions
 
-Pages 26–27 call for Zabbix server/frontend with MySQL, Linux agents, template linking, host auto-registration, active/passive checks, ports 10050/10051, global dashboard, service outage detection, and clock sync checks. Those components are implemented in the playbook, Agent 2 templates, API provisioner, validation scripts, and dashboard instructions. MariaDB 10.6 compatibility, ARM64 package selection, protected secret handling, a separate time template, and per-role simple-check templates are implementation decisions that make the lab safe and match its existing state. This repository targets the same Zabbix deployment observed by Project 1.
+Pages 26–27 call for Zabbix server/frontend with MySQL, Linux agents, template linking, host auto-registration, active/passive checks, ports 10050/10051, global dashboard, service outage detection, and clock sync checks. Those components are implemented in the playbook, Agent 2 templates, API provisioner, validation scripts, and dashboard instructions. MariaDB 10.6 compatibility, ARM64 package selection, protected secret handling, a separate time template, and per-role simple-check templates are implementation decisions that make the lab safe and match its existing state. This repository is intended to supply the Zabbix deployment used by the related combined-monitoring project; a current shared deployment was not verified during documentation review.
+
+## Related work and attribution
+
+- [Combined Nagios and Zabbix monitoring lab](https://github.com/Hany-Hosny/enterprise-infrastructure-monitoring-nagios-zabbix): a separate overlay for the same intended lab baseline. Review its prerequisites before applying either project.
+- [VProfile on-premises lab](https://github.com/Hany-Hosny/Building-a-Multi-Tier-Java-Web-Application-On-Premises): the related multi-tier VM environment.
+
+This repository implements a workshop monitoring exercise; its history attributes the lab to Hany Hosny. The standard Zabbix template is upstream material. Dashboard creation remains a manual step and the acceptance criteria above are targets, not evidence of a verified current deployment.
